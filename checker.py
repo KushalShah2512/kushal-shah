@@ -16,6 +16,9 @@ from src.integrity_checks import (
     check_integrity
 )
 
+from src.calibration_checks import check_calibration
+from src.context_checks import check_context
+
 
 def main():
 
@@ -43,6 +46,10 @@ def main():
 
     print(f"\nLoaded {len(weather)} weather stations")
 
+    # =====================================
+    # INDIVIDUAL STATION CHECKS
+    # =====================================
+
     for _, station in stations.iterrows():
 
         station_id = station["station_id"]
@@ -55,7 +62,7 @@ def main():
 
         print(f"\nChecking {station_id}...")
 
-        # Step 1: Remove identical repeated records
+        # Remove identical duplicate records
         df = remove_exact_duplicates(
             station_id,
             df,
@@ -63,7 +70,7 @@ def main():
             flags
         )
 
-        # Step 2: GPS checks and clock correction
+        # GPS checks
         if station_id in gps_files:
 
             gps = read_gps(
@@ -85,10 +92,9 @@ def main():
             )
 
         else:
-
             print("Warning: GPS file unavailable")
 
-        # Step 3: Timestamp and data integrity
+        # Data integrity checks
         df = check_integrity(
             station_id,
             df,
@@ -96,7 +102,7 @@ def main():
             flags
         )
 
-        # Step 4: Sensor checks
+        # Temperature and humidity checks
         check_sensors(
             station_id,
             df,
@@ -104,9 +110,55 @@ def main():
             flags
         )
 
+        # Store cleaned station data
         cleaned_weather[station_id] = df
 
         print("Checks completed.")
+
+    print("\nIndividual station flags:", len(flags))
+
+    # =====================================
+    # NETWORK CALIBRATION CHECKS
+    # =====================================
+
+    print("\nRunning calibration checks...")
+
+    calibration_flags = []
+
+    check_calibration(
+        stations,
+        cleaned_weather,
+        calibration_flags
+    )
+
+    print("Calibration flags:", len(calibration_flags))
+
+    # Add calibration findings to main list
+    flags.extend(calibration_flags)
+
+    # =====================================
+    # ENVIRONMENTAL CONTEXT CHECKS
+    # =====================================
+
+    print("\nRunning environmental context checks...")
+
+    previous_count = len(flags)
+
+    check_context(
+        stations,
+        cleaned_weather,
+        maintenance,
+        flags
+    )
+
+    print(
+        "Context flags:",
+        len(flags) - previous_count
+    )
+
+    # =====================================
+    # SAVE FINAL RESULTS
+    # =====================================
 
     result = save_flags(flags)
 
