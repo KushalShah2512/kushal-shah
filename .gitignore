@@ -1,0 +1,34 @@
+
+# Confidential company dataset
+data_pack/
+*.zip
+*.nmea
+
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Testing cache
+.pytest_cache/
+
+# Jupyter cache
+.ipynb_checkpoints/
+
+# Private exploratory analysis
+scratch/
+notebooks/
+
+# Environment variables
+.env
+
+# Editor settings
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
