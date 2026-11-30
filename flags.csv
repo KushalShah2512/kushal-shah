@@ -1,0 +1,15 @@
+station_id,channel,start_utc,end_utc,issue,action,note
+S01,pressure_hpa,2025-03-01 00:00,2025-04-11 23:50,Natural high-altitude pressure,keep,Station is approximately 1280 m above reference stations; observed pressure ratio 0.852 agrees with approximate elevation-based ratio 0.859.
+S02,metadata,2025-03-02 13:00,2025-04-11 11:00,Recurring GPS checksum failures,exclude,30 of 1174 GPS sentences failed checksum validation (2.56%); discard only corrupted GPS sentences and retain valid weather observations.
+S02,pressure_hpa,2025-03-21 17:00,2025-04-11 23:50,Persistent pressure calibration shift,correct,Pressure residual shifted by +6.85 hPa against 4 reference stations; subtract the signed offset (+6.85 hPa) to restore the earlier relative baseline.
+S03,temp_c,2025-03-05 14:20,2025-03-05 14:20,Isolated temperature spike,exclude,Temperature -40.0 C between adjacent readings of -3.5 and -3.1 C.
+S03,temp_c,2025-03-12 03:40,2025-03-12 03:40,Isolated temperature spike,exclude,Temperature 85.0 C between adjacent readings of 7.3 and 6.0 C.
+S03,temp_c,2025-04-02 22:10,2025-04-02 22:10,Isolated temperature spike,exclude,Temperature -40.0 C between adjacent readings of 8.6 and 8.6 C.
+S03,temp_c,2025-04-08 09:50,2025-04-08 09:50,Isolated temperature spike,exclude,Temperature 85.0 C between adjacent readings of 0.7 and 0.7 C.
+S04,rain_mm,2025-03-29 00:00,2025-04-02 16:30,Blocked rain gauge and release,exclude,"Gauge recorded almost no rain on 3 days when multiple neighbors were wet, then reported 33.4 mm in large readings on the documented cleaning date."
+S05,metadata,2025-03-01 00:00,2025-04-11 23:00,GPS location disagrees with metadata,exclude,982 valid GPS positions differ from installation metadata by a median 20.45 km; exclude disputed position information pending location verification.
+S05,rh_pct,2025-03-07 12:00,2025-03-11 00:00,Sustained humidity malfunction,exclude,"505 near-saturated readings including 451 above 100%, despite 25.7 C temperature variation and sunlight."
+S06,all,2025-03-24 16:10,2025-04-11 23:50,Persistent logger clock offset,correct,Add 360 minutes to original logger timestamps from source row 3409 onward; 435 valid GPS readings support the correction.
+S07,wind_kmh,2025-03-26 18:00,2025-04-11 23:50,Persistent wind speed scaling change,exclude,"Median daily wind ratio changed from 0.977 to 0.252; relative scale 0.257, exclude from the estimated affected hour until sensor calibration is verified."
+S08,all,2025-03-16 14:00,2025-03-18 01:30,Missing observations,exclude,214 expected observations are absent from the 10-minute logging sequence.
+S08,all,2025-04-05 00:00,2025-04-05 23:50,Repeated identical observations,correct,144 timestamps contain identical repeated observations; retain one copy of each identical record.
