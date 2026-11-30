@@ -5,6 +5,17 @@ from src.loader import load_data_pack
 from src.flags import save_flags
 from src.sensor_checks import check_sensors
 
+from src.gps_checks import (
+    read_gps,
+    correct_clock,
+    check_gps_location
+)
+
+from src.integrity_checks import (
+    remove_exact_duplicates,
+    check_integrity
+)
+
 
 def main():
 
@@ -24,6 +35,7 @@ def main():
     )
 
     flags = []
+    cleaned_weather = {}
 
     print("=" * 60)
     print("RIDGELINE WEATHER NETWORK QUALITY CHECKER")
@@ -39,38 +51,62 @@ def main():
             station["logger_interval_min"]
         )
 
-        df = weather[station_id]
+        df = weather[station_id].copy()
 
-        print(f"Checking {station_id}...")
+        print(f"\nChecking {station_id}...")
 
-        # Temporary clean subset for initial sensor checks.
-        # Full GPS correction will be implemented next.
-        subset = df.drop_duplicates(
-            subset=[
-                "timestamp_utc",
-                "temp_c",
-                "rh_pct",
-                "pressure_hpa",
-                "wind_kmh",
-                "wind_dir_deg",
-                "rain_mm",
-                "ghi_wm2"
-            ]
-        )
-
-        subset = subset[
-            ~subset.duplicated(
-                subset=["timestamp_utc"],
-                keep=False
-            )
-        ]
-
-        check_sensors(
+        # Step 1: Remove identical repeated records
+        df = remove_exact_duplicates(
             station_id,
-            subset,
+            df,
             interval,
             flags
         )
+
+        # Step 2: GPS checks and clock correction
+        if station_id in gps_files:
+
+            gps = read_gps(
+                gps_files[station_id]
+            )
+
+            df = correct_clock(
+                station_id,
+                df,
+                gps,
+                interval,
+                flags
+            )
+
+            check_gps_location(
+                station,
+                gps,
+                flags
+            )
+
+        else:
+
+            print("Warning: GPS file unavailable")
+
+        # Step 3: Timestamp and data integrity
+        df = check_integrity(
+            station_id,
+            df,
+            interval,
+            flags
+        )
+
+        # Step 4: Sensor checks
+        check_sensors(
+            station_id,
+            df,
+            interval,
+            flags
+        )
+
+        cleaned_weather[station_id] = df
+
+        print("Checks completed.")
 
     result = save_flags(flags)
 
@@ -85,6 +121,9 @@ def main():
 
         print("\nActions:")
         print(result["action"].value_counts())
+
+        print("\nFlags by station:")
+        print(result["station_id"].value_counts())
 
 
 if __name__ == "__main__":
