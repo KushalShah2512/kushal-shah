@@ -42,6 +42,10 @@ def nearby_stations(stations, station_id, count=4):
     )["station_id"].head(count).tolist()
 
 
+# =====================================
+# CHANGE POINT DETECTION
+# =====================================
+
 def find_change(series, minimum_days=7):
 
     daily = series.resample("D").median().dropna()
@@ -112,6 +116,85 @@ def find_change(series, minimum_days=7):
     return best
 
 
+# =====================================
+# REFINE CHANGE POINT BOUNDARY
+# =====================================
+
+def refine_boundary(series, result, hours=3):
+
+    series = series.dropna().sort_index()
+
+    date = result["date"]
+
+    before = result["before"]
+    after = result["after"]
+
+    midpoint = (before + after) / 2
+
+    window = series.loc[
+        date - pd.Timedelta(days=3):
+        date + pd.Timedelta(days=2)
+    ]
+
+    if window.empty:
+        return date
+
+    hourly = window.resample("h").median()
+
+    if after > before:
+        changed = hourly > midpoint
+    else:
+        changed = hourly < midpoint
+
+    valid = hourly.notna()
+
+    for timestamp in hourly.index:
+
+        if not valid.loc[timestamp]:
+            continue
+
+        if not changed.loc[timestamp]:
+            continue
+
+        future = hourly.loc[
+            timestamp:
+            timestamp + pd.Timedelta(hours=hours - 1)
+        ].dropna()
+
+        if len(future) < hours:
+            continue
+
+        if after > before:
+            persistent = (future > midpoint).all()
+        else:
+            persistent = (future < midpoint).all()
+
+        if not persistent:
+            continue
+
+        following = hourly.loc[
+            timestamp:
+            timestamp + pd.Timedelta(hours=24)
+        ].dropna()
+
+        if len(following) < 8:
+            continue
+
+        if after > before:
+            agreement = (following > midpoint).mean()
+        else:
+            agreement = (following < midpoint).mean()
+
+        if agreement >= 0.85:
+            return timestamp
+
+    return date
+
+
+# =====================================
+# MAIN CALIBRATION CHECKS
+# =====================================
+
 def check_calibration(stations, weather, flags):
 
     pressure = channel_table(
@@ -160,9 +243,9 @@ def check_calibration(stations, weather, flags):
                 and result["score"] >= 4
             ):
 
-                # Verify against individual stations
                 supporting = 0
 
+                # Verify against individual reference stations
                 for ref in refs:
 
                     pair = (
@@ -171,7 +254,8 @@ def check_calibration(stations, weather, flags):
                     ).dropna()
 
                     before = pair.loc[
-                        pair.index < date - pd.Timedelta(days=1)
+                        pair.index <
+                        date - pd.Timedelta(days=1)
                     ]
 
                     after = pair.loc[
@@ -192,38 +276,11 @@ def check_calibration(stations, weather, flags):
 
                 if supporting >= 3:
 
-                    # Refine boundary around detected day
-                    midpoint = (
-                        result["before"]
-                        + result["after"]
-                    ) / 2
-
-                    window = residual.loc[
-                        date - pd.Timedelta(days=1):
-                        date + pd.Timedelta(days=1)
-                    ]
-
-                    smooth = window.rolling(
-                        6, min_periods=6
-                    ).median()
-
-                    if change > 0:
-
-                        candidates = smooth[
-                            smooth > midpoint
-                        ]
-
-                    else:
-
-                        candidates = smooth[
-                            smooth < midpoint
-                        ]
-
-                    start = date
-
-                    if not candidates.empty:
-
-                        start = candidates.index[0]
+                    # Refine the pressure fault boundary
+                    start = refine_boundary(
+                        residual,
+                        result
+                    )
 
                     # Re-estimate shift using stable periods
                     before = residual.loc[
@@ -293,13 +350,17 @@ def check_calibration(stations, weather, flags):
             and result["score"] >= 2.5
         ):
 
-            date = result["date"]
+            # Refine the wind fault boundary
+            start = refine_boundary(
+                ratio,
+                result
+            )
 
             add_flag(
                 flags,
                 station_id,
                 "wind_kmh",
-                date,
+                start,
                 weather[station_id][
                     "timestamp_utc"
                 ].max(),
@@ -309,7 +370,7 @@ def check_calibration(stations, weather, flags):
                     f"Median daily wind ratio changed "
                     f"from {before:.3f} to {after:.3f}; "
                     f"relative scale {scale:.3f}, "
-                    "exclude from first detected affected "
-                    "day until sensor calibration is verified."
+                    "exclude from the estimated affected "
+                    "hour until sensor calibration is verified."
                 )
             )
