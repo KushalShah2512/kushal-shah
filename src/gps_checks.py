@@ -269,3 +269,87 @@ def check_gps_location(station, gps, flags):
                 "pending location verification."
             )
         )
+
+def check_gps_quality(station_id, file, flags):
+
+    total = 0
+    errors = 0
+    error_times = []
+    observed_times = []
+
+    with open(file, encoding="utf-8-sig") as f:
+
+        for line in f:
+
+            line = line.strip()
+
+            if ",$" not in line:
+                continue
+
+            timestamp, sentence = line.split(",", 1)
+
+            total += 1
+
+            timestamp = pd.to_datetime(
+                timestamp,
+                errors="coerce"
+            )
+
+            if pd.notna(timestamp):
+                observed_times.append(timestamp)
+
+            try:
+
+                pynmea2.parse(
+                    sentence,
+                    check=True
+                )
+
+            except pynmea2.ChecksumError:
+
+                errors += 1
+
+                if pd.notna(timestamp):
+                    error_times.append(timestamp)
+
+            except (
+                pynmea2.ParseError,
+                ValueError
+            ):
+
+                continue
+
+    if total == 0:
+        return
+
+    rate = errors / total
+
+    print(
+        f"GPS checksum failures: "
+        f"{errors}/{total} ({rate:.2%})"
+    )
+
+    # Flag recurring checksum corruption
+    if (
+        rate >= 0.02
+        and errors >= 10
+        and error_times
+    ):
+
+        add_flag(
+            flags,
+            station_id,
+            "metadata",
+            min(error_times),
+            max(error_times),
+            "Recurring GPS checksum failures",
+            "exclude",
+            (
+                f"{errors} of {total} GPS sentences "
+                f"failed checksum validation "
+                f"({rate:.2%}); discard only corrupted "
+                "GPS sentences and retain valid weather "
+                "observations."
+            )
+        )
+

@@ -8,7 +8,8 @@ from src.sensor_checks import check_sensors
 from src.gps_checks import (
     read_gps,
     correct_clock,
-    check_gps_location
+    check_gps_location,
+    check_gps_quality
 )
 
 from src.integrity_checks import (
@@ -88,6 +89,12 @@ def main():
             check_gps_location(
                 station,
                 gps,
+                flags
+            )
+
+            check_gps_quality(
+                station_id,
+                gps_files[station_id],
                 flags
             )
 
