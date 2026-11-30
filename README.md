@@ -1,6 +1,6 @@
-Shah Kushal  
+Kushal Shah 
 Email: kushalshah2512@gmail.com
-Video: [Your demonstration video link]  
+Video: https://drive.google.com/file/d/1DIfQNj3_8GZoyqMuHfMPFDG7xjRhKQZ2/view?usp=sharing 
 Run: `python checker.py data_pack`
 
 # Ridgeline Weather Network — Data Quality Checker
